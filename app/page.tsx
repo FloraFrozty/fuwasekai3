@@ -1,69 +1,84 @@
+"use client";
+
+import { animate } from "animejs";
 import Image from "next/image";
+import { useRouter } from "next/navigation";
+import { Mitr, Taviraj } from "next/font/google";
+import { useCallback, useRef, useState } from "react";
+import "./kap-chabang/theme.css";
+
+const display = Taviraj({ subsets: ["thai", "latin"], weight: ["500", "600", "700"] });
+const ui = Mitr({ subsets: ["thai", "latin"], weight: ["400", "500", "600"] });
+
+const HOME_STICKERS = ["/asset/home/IMG_7275.PNG", "/asset/home/IMG_7278.PNG"];
+
+function reducedMotion() {
+  return typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
 
 export default function Home() {
+  const router = useRouter();
+  const [hover, setHover] = useState(false);
+  const [leaving, setLeaving] = useState(false);
+  const overlayRef = useRef<HTMLDivElement>(null);
+
+  const handlePlay = useCallback(() => {
+    setLeaving(true);
+    const el = overlayRef.current;
+    if (el && !reducedMotion()) {
+      animate(el, {
+        opacity: [0, 1],
+        duration: 500,
+        ease: "inOutQuad",
+        onComplete: () => router.push("/kap-chabang"),
+      });
+    } else {
+      router.push("/kap-chabang");
+    }
+  }, [router]);
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
+    <div className={`${ui.className} kc-root relative flex min-h-screen flex-1 flex-col items-center justify-center overflow-hidden bg-[var(--kc-bg)] text-[var(--kc-ink)]`}>
+      <div className="pointer-events-none absolute bottom-0 left-0 z-0">
+        <div
+          className={`relative h-[58vmin] w-[58vmin] max-h-[640px] max-w-[640px] transition-transform duration-300 ease-out ${
+            hover ? "-translate-y-6" : "translate-y-0"
+          }`}
+        >
+          <Image src={HOME_STICKERS[0]} alt="" fill sizes="640px" className="object-contain drop-shadow-2xl" />
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+      </div>
+      <div className="pointer-events-none absolute bottom-0 right-0 z-0">
+        <div
+          className={`relative h-[58vmin] w-[58vmin] max-h-[640px] max-w-[640px] transition-transform duration-300 ease-out ${
+            hover ? "-translate-y-6" : "translate-y-0"
+          }`}
+        >
+          <Image src={HOME_STICKERS[1]} alt="" fill sizes="640px" className="object-contain drop-shadow-2xl" />
         </div>
+      </div>
+
+      <main className="relative z-10 flex flex-col items-center gap-5 px-6 text-center">
+        <span className="text-xs uppercase tracking-wider text-[var(--kc-gold)]">บทพากย์เอราวัณ · กาพย์ฉบัง ๑๖</span>
+        <h1 className={`${display.className} text-4xl font-semibold sm:text-5xl`}>ต่อกาพย์เอราวัณ</h1>
+        <p className="max-w-sm text-sm leading-relaxed text-[var(--kc-ink-soft)] sm:text-base">
+          เกมสัมผัสคำจากรามเกียรติ์ เรียงร้อยบทพากย์เอราวัณให้ครบ ๙ บทตามกฎกาพย์ฉบัง ๑๖
+        </p>
+        <button
+          type="button"
+          disabled={leaving}
+          onClick={handlePlay}
+          onMouseEnter={() => setHover(true)}
+          onMouseLeave={() => setHover(false)}
+          className="mt-2 rounded-full border border-[var(--kc-gold)] bg-[var(--kc-maroon)] px-8 py-3 text-base font-semibold text-[#fdf4e1] shadow-lg transition-colors hover:bg-[var(--kc-maroon-strong)] disabled:opacity-70"
+        >
+          เริ่มเล่น
+        </button>
       </main>
+
+      {leaving && (
+        <div ref={overlayRef} className="pointer-events-none fixed inset-0 z-[70] bg-[var(--kc-maroon)]" style={{ opacity: 0 }} />
+      )}
     </div>
   );
 }
