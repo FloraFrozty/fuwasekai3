@@ -57,7 +57,6 @@ export default function Home() {
           <Image src={HOME_STICKERS[1]} alt="" fill sizes="640px" className="object-contain drop-shadow-2xl" />
         </div>
       </div>
-
       <main className="relative z-10 flex flex-col items-center gap-5 px-6 text-center">
         <span className="text-xs uppercase tracking-wider text-[var(--kc-gold)]">บทพากย์เอราวัณ · กาพย์ฉบัง ๑๖</span>
         <h1 className={`${display.className} text-4xl font-semibold sm:text-5xl`}>ต่อกาพย์เอราวัณ</h1>
@@ -79,6 +78,10 @@ export default function Home() {
       {leaving && (
         <div ref={overlayRef} className="pointer-events-none fixed inset-0 z-[70] bg-[var(--kc-maroon)]" style={{ opacity: 0 }} />
       )}
+
+      <p className="pointer-events-none absolute bottom-3 left-0 right-0 z-10 text-center text-xs text-[var(--kc-ink-soft)]">
+        All rights reserved by Tony
+      </p>
     </div>
   );
 }
