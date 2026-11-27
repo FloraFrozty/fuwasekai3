@@ -7,608 +7,581 @@ import {
   useMemo,
   useRef,
   useState,
+  type ReactNode,
   type RefObject,
 } from "react";
 import { Mitr, Taviraj } from "next/font/google";
 import { animate } from "animejs";
 import Image from "next/image";
 import "./theme.css";
+import { POEM, CAPTIONS, TOTAL, thaiNum, shuffle, reducedMotion, type Line, type Stanza } from "../lib/erawan-poem";
 
 const display = Taviraj({ subsets: ["thai", "latin"], weight: ["400", "500", "600", "700"] });
 const ui = Mitr({ subsets: ["thai", "latin"], weight: ["400", "500", "600", "700"] });
 
-type Line = 0 | 1 | 2;
-type Stanza = {
-  lines: [string, string, string];
-  hi: [string, string, string];
-  cls: [string, string, string];
-};
-
-const POEM: Stanza[] = [
-  {
-    lines: ["อินทรชิตบิดเบือนกายิน", "เหมือนองค์อมรินทร์", "ทรงคชเอราวัณ"],
-    hi: ["กายิน", "อมรินทร์", "เอราวัณ"],
-    cls: ["อิน", "อิน", "อัน"],
-  },
-  {
-    lines: ["ช้างนิรมิตฤทธิแรงแข็งขัน", "เผือกผ่องผิวพรรณ", "สีสังข์สะอาดโอฬาร์"],
-    hi: ["แข็งขัน", "พรรณ", "โอฬาร์"],
-    cls: ["อัน", "อัน", "อา"],
-  },
-  {
-    lines: ["สามสิบสามเศียรโสภา", "เศียรหนึ่งเจ็ดงา", "ดังเพชรรัตน์รูจี"],
-    hi: ["โสภา", "งา", "รูจี"],
-    cls: ["อา", "อา", "อี"],
-  },
-  {
-    lines: ["งาหนึ่งเจ็ดโบกขรณี", "สระหนึ่งย่อมมี", "เจ็ดกออุบลบันดาล"],
-    hi: ["โบกขรณี", "มี", "บันดาล"],
-    cls: ["อี", "อี", "อาน"],
-  },
-  {
-    lines: ["กอหนึ่งเจ็ดดอกดวงมาลย์", "ดอกหนึ่งแบ่งบาน", "มีกลีบได้เจ็ดกลีบผกา"],
-    hi: ["ดวงมาลย์", "บาน", "ผกา"],
-    cls: ["อาน", "อาน", "อา"],
-  },
-  {
-    lines: ["กลีบหนึ่งมีเทพธิดา", "เจ็ดองค์โสภา", "แน่งน้อยลำเพานงพาล"],
-    hi: ["เทพธิดา", "โสภา", "นงพาล"],
-    cls: ["อา", "อา", "อาน"],
-  },
-  {
-    lines: ["นางหนึ่งย่อมมีบริวาร", "อีกเจ็ดเยาวมาลย์", "ล้วนรูปนิรมิตมารยา"],
-    hi: ["บริวาร", "เยาวมาลย์", "มารยา"],
-    cls: ["อาน", "อาน", "อา"],
-  },
-  {
-    lines: ["จับระบำรำร่ายส่ายหา", "ชำเลืองหางตา", "ทำทีดังเทพอัปสร"],
-    hi: ["ส่ายหา", "หางตา", "อัปสร"],
-    cls: ["อา", "อา", "ออน"],
-  },
-  {
-    lines: ["มีวิมานแก้วงามบวร", "ทุกเกศกุญชร", "ดังเวไชยันต์อมรินทร์"],
-    hi: ["บวร", "กุญชร", "อมรินทร์"],
-    cls: ["ออน", "ออน", "อิน"],
-  },
-];
-
-// One short caption per stanza for the storyboard, paraphrasing its content.
-const CAPTIONS = [
-  "อินทรชิตแปลงกายเป็นพระอินทร์ ทรงช้างเอราวัณ",
-  "ช้างเนรมิตทรงฤทธิ์ ผิวเผือกผ่องดั่งสังข์ งามสง่า",
-  "ช้างมีสามสิบสามเศียร แต่ละเศียรมีงาเจ็ดงา เปล่งประกายดั่งเพชร",
-  "แต่ละงามีสระบัวเจ็ดสระ แต่ละสระมีกอบัวผุดขึ้นเจ็ดกอ",
-  "แต่ละกอมีดอกบัวเจ็ดดอก แต่ละดอกแบ่งกลีบได้เจ็ดกลีบ",
-  "แต่ละกลีบมีเทพธิดาสถิตอยู่เจ็ดองค์ งามแน่งน้อย",
-  "แต่ละนางมีบริวารอีกเจ็ดองค์ ล้วนเป็นรูปที่เนรมิตขึ้นด้วยมายา",
-  "เหล่านางร่ายรำส่ายชำเลือง ดุจนางอัปสรรำฟ้อน",
-  "เหนือทุกเศียรมีวิมานแก้วงามเลิศ ดุจวิมานไพชยนต์ของพระอินทร์",
-];
-
-const TOTAL = POEM.length;
 const TUTORIAL_STORAGE_KEY = "kc-tutorial-done-v1";
 // Every localStorage key this game writes, for the "reset saved progress" button below.
 const GAME_STORAGE_KEYS = [TUTORIAL_STORAGE_KEY];
 const MAX_HEARTS = 5;
-const THAI_DIGIT = ["๐", "๑", "๒", "๓", "๔", "๕", "๖", "๗", "๘", "๙"];
 // Reaction stickers for right/wrong picks (public/asset/true, public/asset/false). The "home" folder is unused for now.
 const WRONG_STICKERS = ["/asset/false/IMG_7263.PNG", "/asset/false/IMG_7283.PNG"];
 const RIGHT_STICKERS = ["/asset/true/IMG_7257.PNG", "/asset/true/IMG_7261.PNG"];
 
-function thaiNum(n: number) {
-  return String(n)
-    .split("")
-    .map((d) => THAI_DIGIT[Number(d)])
-    .join("");
+/* ============================================================================
+ * SCAFFOLDING (disabled) — kept here, inert, for future recall.
+ *
+ * The game used to teach by rhyme (กาพย์ฉบัง ๑๖ sound rules): a streak counter
+ * faded out green/maroon connector lines + a bold, blinking rhyme-word highlight
+ * once the player got SCAFFOLD_STREAK_THRESHOLD placements right in a row, and
+ * every miss brought the scaffolding back. This whole mechanic — including the
+ * green "rhyme socket" circle on the pending-stanza block — was removed in favor
+ * of the meaning-matching popup (see MatchPopup below). Nothing in this block
+ * is referenced by the live component tree.
+ *
+ * const SCAFFOLD_STREAK_THRESHOLD = 3;
+ *
+ * // Rigid, circuit-style connector: a single 90-degree jog between two points.
+ * function orthoPath(x1: number, y1: number, x2: number, y2: number) {
+ *   if (Math.abs(y1 - y2) < 2) {
+ *     const mid = Math.max(y1, y2) + 10;
+ *     return `M ${x1} ${y1} L ${x1} ${mid} L ${x2} ${mid} L ${x2} ${y2}`;
+ *   }
+ *   const midY = (y1 + y2) / 2;
+ *   return `M ${x1} ${y1} L ${x1} ${midY} L ${x2} ${midY} L ${x2} ${y2}`;
+ * }
+ *
+ * type ConnPath = { key: string; kind: "intra" | "inter"; d: string };
+ *
+ * function useRhymeConnectors(
+ *   containerRef: RefObject<HTMLElement | null>,
+ *   solved: number,
+ *   pendingRef?: RefObject<HTMLElement | null>,
+ *   scrollSourceRef?: RefObject<HTMLElement | null>
+ * ) {
+ *   // ... measured <mark data-stanza> positions and derived SVG paths between
+ *   // intra-stanza (line0<->line1) and inter-stanza (line2 -> next line0) rhymes.
+ * }
+ *
+ * function Connectors({ paths, size }: { paths: ConnPath[]; size: { w: number; h: number } }) {
+ *   // ... rendered the <svg> of dashed/solid paths above, colored jade/maroon.
+ * }
+ *
+ * function Dot() {
+ *   return (
+ *     <span
+ *       aria-hidden="true"
+ *       className="h-2 w-2 shrink-0 rounded-full bg-[var(--kc-surface-2)] ring-1 ring-inset ring-[var(--kc-ink-soft)]/35"
+ *     />
+ *   );
+ * }
+ *
+ * function RhymeDiagram() {
+ *   // ... a static legend SVG shown in the intro modal, previewing the 6/4/6
+ *   // dot-and-line rhyme pattern before the player's first real stanza.
+ * }
+ *
+ * // The dashed-gold 6/4/6 dot-grid "shape" placeholder for the stanza not yet
+ * // placed, whose last dot of the first row was a green "rhyme socket" circle.
+ * function PendingStanzaBlock({
+ *   blockRef,
+ *   targetRef,
+ *   onActivate,
+ * }: {
+ *   blockRef: RefObject<HTMLDivElement | null>;
+ *   targetRef: RefObject<HTMLSpanElement | null>;
+ *   onActivate: () => void;
+ * }) {
+ *   // ... clickable dashed block; tapping it (after selecting a card) used to
+ *   // trigger the old attemptPlace() directly. Replaced by MatchPopup, which
+ *   // opens as soon as a card is chosen, with no separate "drop" tap needed.
+ * }
+ *
+ * // Old Phrase: colored the rhyme word jade (line 0/1 "start") or maroon
+ * // (line 2 "end"), bolded it, and appended a "-{cls}" sound-class superscript,
+ * // unless `plain` was true (once scaffolding faded out).
+ * // function Phrase({ stanza, line, stanzaIndex, indent, full, small, plain }) { ... }
+ *
+ * // Old ChoiceCard: toggled a persistent `selected` ring/checkmark on the card
+ * // instead of opening the popup immediately, and only turned off its rhyme
+ * // color-coding once `showScaffold` was false.
+ * // function ChoiceCard({ option, selected, showScaffold, onToggle, registerRef }) { ... }
+ *
+ * // Old attemptPlace: compared chosen.cls[0] === required.cls[2] (sound class
+ * // of the candidate's first syllable vs. the required stanza's last syllable)
+ * // instead of checking matched meaning-tag count from the popup.
+ *
+ * // Pulse-glow effect: blinked the active stanza's last rhyme word's opacity
+ * // between 1 and 0.55 forever while phase === "playing".
+ * // useEffect(() => {
+ * //   if (phase !== "playing" || reducedMotion()) return;
+ * //   const mark = scrollRef.current?.querySelector('li:last-child mark[data-line="2"]');
+ * //   if (!mark) return;
+ * //   const glow = animate(mark, { opacity: [1, 0.55], duration: 900, loop: true, alternate: true, ease: "inOutSine" });
+ * //   return () => glow.revert();
+ * // }, [phase, solvedCount]);
+ * ============================================================================ */
+
+// A small keyword-level tag: `text` is a literal substring of either the clue
+// caption or one specific stanza `line`, made individually tappable in the
+// MatchPopup so the player can mark it as "this means the same thing".
+type Tag = { id: string; text: string; line?: Line };
+const FALLBACK_TAGS: [Tag, Tag] = [{ id: "none-a", text: "" }, { id: "none-b", text: "" }];
+
+// The two key concepts a round's clue caption carries, each as a tappable
+// span inside CAPTIONS[target]. The correct stanza's own tags (in MATCH_TAGS
+// below) share both ids; each decoy's tags share only one of the two ids
+// (the other is a deliberately-unmatched "-wrong" id), so a decoy can at best
+// register a partial match even if the player taps every span inside it.
+const CLUE_TAGS: Record<number, [Tag, Tag]> = {
+  1: [{ id: "t1-power", text: "ฤทธิ์" }, { id: "t1-color", text: "ผิวเผือกผ่องดั่งสังข์" }],
+  2: [{ id: "t2-heads", text: "สามสิบสามเศียร" }, { id: "t2-tusks", text: "งาเจ็ดงา" }],
+  3: [{ id: "t3-pools", text: "สระบัวเจ็ดสระ" }, { id: "t3-clusters", text: "กอบัวผุดขึ้นเจ็ดกอ" }],
+  4: [{ id: "t4-flowers", text: "ดอกบัวเจ็ดดอก" }, { id: "t4-petals", text: "แบ่งกลีบได้เจ็ดกลีบ" }],
+  5: [{ id: "t5-deities", text: "มีเทพธิดาสถิตอยู่เจ็ดองค์" }, { id: "t5-beauty", text: "งามแน่งน้อย" }],
+  6: [{ id: "t6-retinue", text: "มีบริวารอีกเจ็ดองค์" }, { id: "t6-illusion", text: "เนรมิตขึ้นด้วยมายา" }],
+  7: [{ id: "t7-dance", text: "ร่ายรำส่ายชำเลือง" }, { id: "t7-apsara", text: "ดุจนางอัปสรรำฟ้อน" }],
+  8: [{ id: "t8-mansion", text: "มีวิมานแก้วงามเลิศ" }, { id: "t8-indra", text: "ดุจวิมานไพชยนต์ของพระอินทร์" }],
+};
+
+// Per-target tags for the correct stanza and each of its two decoys. A decoy
+// always carries exactly one tag whose id is a real clue concept (so it looks
+// like a genuine match up close) and one "-wrong" id standing in for the
+// *other* concept — the decoy mentions something in that spot, just not the
+// thing the clue actually means, so it can never reach a full match.
+const MATCH_TAGS: Record<number, { correct: [Tag, Tag]; decoys: [Tag, Tag][] }> = {
+  1: {
+    correct: [{ id: "t1-power", text: "ฤทธิแรงแข็งขัน", line: 0 }, { id: "t1-color", text: "เผือกผ่องผิวพรรณ", line: 1 }],
+    decoys: [
+      [{ id: "t1-power", text: "ฤทธิ์มหันต์", line: 0 }, { id: "t1-color-wrong", text: "ผิวดำคล้ำครัน", line: 1 }],
+      [{ id: "t1-color", text: "ช้างเผือก", line: 0 }, { id: "t1-power-wrong", text: "ไม่มีฤทธิ์ดัง", line: 1 }],
+    ],
+  },
+  2: {
+    correct: [{ id: "t2-heads", text: "สามสิบสามเศียร", line: 0 }, { id: "t2-tusks", text: "เจ็ดงา", line: 1 }],
+    decoys: [
+      [{ id: "t2-heads", text: "สามสิบสามเศียร", line: 0 }, { id: "t2-tusks-wrong", text: "คำรามดังเสียง", line: 1 }],
+      [{ id: "t2-tusks", text: "งาเจ็ดงา", line: 1 }, { id: "t2-heads-wrong", text: "เพียงเศียรเดียวโต", line: 0 }],
+    ],
+  },
+  3: {
+    correct: [{ id: "t3-pools", text: "เจ็ดโบกขรณี", line: 0 }, { id: "t3-clusters", text: "เจ็ดกออุบลบันดาล", line: 2 }],
+    decoys: [
+      [{ id: "t3-pools", text: "สระเจ็ดบ่อ", line: 0 }, { id: "t3-clusters-wrong", text: "ปลาแหวกว่ายรอ", line: 1 }],
+      [{ id: "t3-clusters", text: "กอบัวเจ็ดกอ", line: 1 }, { id: "t3-pools-wrong", text: "เนินเจ็ดด้าน", line: 0 }],
+    ],
+  },
+  4: {
+    correct: [{ id: "t4-flowers", text: "เจ็ดดอกดวงมาลย์", line: 0 }, { id: "t4-petals", text: "มีกลีบได้เจ็ดกลีบผกา", line: 2 }],
+    decoys: [
+      [{ id: "t4-flowers", text: "เจ็ดดอกบาน", line: 0 }, { id: "t4-petals-wrong", text: "ผึ้งภู่บินผ่าน", line: 1 }],
+      [{ id: "t4-petals", text: "กลีบแบ่งเจ็ดกลีบมา", line: 1 }, { id: "t4-flowers-wrong", text: "มีใบงามตา", line: 0 }],
+    ],
+  },
+  5: {
+    correct: [{ id: "t5-deities", text: "มีเทพธิดา", line: 0 }, { id: "t5-beauty", text: "แน่งน้อยลำเพานงพาล", line: 2 }],
+    decoys: [
+      [{ id: "t5-deities", text: "มีเทพธิดา", line: 0 }, { id: "t5-beauty-wrong", text: "แต่ดุร้ายกล้า", line: 1 }],
+      [{ id: "t5-beauty", text: "งามแน่งน้อยคล้าย", line: 1 }, { id: "t5-deities-wrong", text: "แบ่งซ้อนเรียงราย", line: 0 }],
+    ],
+  },
+  6: {
+    correct: [{ id: "t6-retinue", text: "อีกเจ็ดเยาวมาลย์", line: 1 }, { id: "t6-illusion", text: "ล้วนรูปนิรมิตมารยา", line: 2 }],
+    decoys: [
+      [{ id: "t6-retinue", text: "มีบริวารนับ", line: 0 }, { id: "t6-illusion-wrong", text: "ไม่มีมายา", line: 2 }],
+      [{ id: "t6-illusion", text: "ด้วยมายาเวทวิทยา", line: 2 }, { id: "t6-retinue-wrong", text: "ยามหนึ่งยืนเฝ้าประตู", line: 0 }],
+    ],
+  },
+  7: {
+    correct: [{ id: "t7-dance", text: "จับระบำรำร่ายส่ายหา", line: 0 }, { id: "t7-apsara", text: "ทำทีดังเทพอัปสร", line: 2 }],
+    decoys: [
+      [{ id: "t7-dance", text: "จับระบำรำร่ายกรีด", line: 0 }, { id: "t7-apsara-wrong", text: "ทำทีดังนกยูงรำแพน", line: 2 }],
+      [{ id: "t7-apsara", text: "ทำทีดังเทพอัปสร", line: 2 }, { id: "t7-dance-wrong", text: "เหล่านางขับร้องเพลงขาน", line: 0 }],
+    ],
+  },
+  8: {
+    correct: [{ id: "t8-mansion", text: "มีวิมานแก้วงามบวร", line: 0 }, { id: "t8-indra", text: "ดังเวไชยันต์อมรินทร์", line: 2 }],
+    decoys: [
+      [{ id: "t8-mansion", text: "มีวิมานทอง", line: 0 }, { id: "t8-indra-wrong", text: "ดังปราสาทพญานาคา", line: 2 }],
+      [{ id: "t8-indra", text: "ดังเวไชยันต์อมรินทร์", line: 2 }, { id: "t8-mansion-wrong", text: "เหนือเกศมีมงกุฎเพชร", line: 0 }],
+    ],
+  },
+};
+
+// Decoy stanzas, keyed by the target stanza index (1..TOTAL-1) they stand in for.
+// Each one is freshly written (not from the real poem). Unlike the old sound-alike
+// decoys, these are now meaning-alike: each one borrows ONE of the clue's two key
+// concepts outright, but swaps the other for something unrelated — so a player who
+// only half-reads the clue can be fooled, while someone who checks both concepts
+// in the MatchPopup (see MATCH_TAGS above) will find the mismatch.
+// `hi`/`cls` are vestigial (left over from the retired rhyme mechanic) and unused.
+const DECOYS: Record<number, [Stanza, Stanza]> = {
+  1: [
+    { lines: ["ช้างป่าดุร้ายฤทธิ์มหันต์", "ผิวดำคล้ำครัน", "ลากซุงทุกวันไม่หยุดพัก"], hi: ["-", "-", "-"], cls: ["-", "-", "-"] },
+    { lines: ["ช้างเผือกเลี้ยงไว้ในวัง", "ไม่มีฤทธิ์ดัง", "เดินเล่นสวนหลวงทุกเวลา"], hi: ["-", "-", "-"], cls: ["-", "-", "-"] },
+  ],
+  2: [
+    { lines: ["ยักษ์มีสามสิบสามเศียร", "คำรามดังเสียง", "สะเทือนทั่วท้องป่าไพร"], hi: ["-", "-", "-"], cls: ["-", "-", "-"] },
+    { lines: ["ช้างมีเพียงเศียรเดียวโต", "งาเจ็ดงาโผล่", "เปล่งประกายดั่งเพชรตา"], hi: ["-", "-", "-"], cls: ["-", "-", "-"] },
+  ],
+  3: [
+    { lines: ["งาหนึ่งมีสระเจ็ดบ่อ", "ปลาแหวกว่ายรอ", "เล่นน้ำสำราญทุกเวลา"], hi: ["-", "-", "-"], cls: ["-", "-", "-"] },
+    { lines: ["งาหนึ่งมีเนินเจ็ดด้าน", "กอบัวเจ็ดกอขาน", "ผลิดอกงามพร้อมทุกกอ"], hi: ["-", "-", "-"], cls: ["-", "-", "-"] },
+  ],
+  4: [
+    { lines: ["กอหนึ่งผลิเจ็ดดอกบาน", "ผึ้งภู่บินผ่าน", "ดอมดมเกสรทุกเวลา"], hi: ["-", "-", "-"], cls: ["-", "-", "-"] },
+    { lines: ["กอหนึ่งมีใบงามตา", "กลีบแบ่งเจ็ดกลีบมา", "ซ้อนกันเรียงงามวิจิตร"], hi: ["-", "-", "-"], cls: ["-", "-", "-"] },
+  ],
+  5: [
+    { lines: ["กลีบหนึ่งมีเทพธิดา", "แต่ดุร้ายกล้า", "ถือกระบี่เฝ้ายามราตรี"], hi: ["-", "-", "-"], cls: ["-", "-", "-"] },
+    { lines: ["กลีบหนึ่งแบ่งซ้อนเรียงราย", "งามแน่งน้อยคล้าย", "ดอกไม้บานในสวนสวรรค์"], hi: ["-", "-", "-"], cls: ["-", "-", "-"] },
+  ],
+  6: [
+    { lines: ["นางหนึ่งมีบริวารนับ", "อีกเจ็ดคนรับ", "เป็นมนุษย์แท้ไม่มีมายา"], hi: ["-", "-", "-"], cls: ["-", "-", "-"] },
+    { lines: ["ยามหนึ่งยืนเฝ้าประตู", "นิรมิตขึ้นดู", "ด้วยมายาเวทวิทยา"], hi: ["-", "-", "-"], cls: ["-", "-", "-"] },
+  ],
+  7: [
+    { lines: ["จับระบำรำร่ายกรีด", "ชำเลืองงามสนิท", "ทำทีดังนกยูงรำแพน"], hi: ["-", "-", "-"], cls: ["-", "-", "-"] },
+    { lines: ["เหล่านางขับร้องเพลงขาน", "เสียงใสเจื้อยหวาน", "ทำทีดังเทพอัปสร"], hi: ["-", "-", "-"], cls: ["-", "-", "-"] },
+  ],
+  8: [
+    { lines: ["เหนือเศียรมีวิมานทอง", "ผ่องอร่ามครอง", "ดังปราสาทพญานาคา"], hi: ["-", "-", "-"], cls: ["-", "-", "-"] },
+    { lines: ["เหนือเกศมีมงกุฎเพชร", "ส่องแสงประเสริฐ", "ดังเวไชยันต์อมรินทร์"], hi: ["-", "-", "-"], cls: ["-", "-", "-"] },
+  ],
+};
+
+type ChoiceOption = { id: string; stanza: Stanza; correct: boolean; tags: Tag[] };
+
+// The correct next stanza plus its 2 meaning-alike decoys, shuffled into a fresh
+// set of cards for this round, each carrying the match tags a MatchPopup round
+// will check against the round's clue tags.
+function buildChoiceOptions(target: number): ChoiceOption[] {
+  const decoys = DECOYS[target] ?? [];
+  const match = MATCH_TAGS[target];
+  return shuffle([
+    { id: "correct", stanza: POEM[target], correct: true, tags: match?.correct ?? [] },
+    ...decoys.map((stanza, i) => ({ id: `decoy-${i}`, stanza, correct: false, tags: match?.decoys[i] ?? [] })),
+  ]);
 }
 
-function shuffle<T>(arr: T[]): T[] {
-  const copy = arr.slice();
-  for (let i = copy.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [copy[i], copy[j]] = [copy[j], copy[i]];
-  }
-  return copy;
-}
-
-function pickChoices(correct: number, avoid?: number): number[] {
-  const others = shuffle(
-    Array.from({ length: TOTAL }, (_, i) => i).filter((i) => i !== correct && i !== avoid)
-  );
-  return shuffle([correct, others[0], others[1]]);
-}
-
-function reducedMotion() {
-  return typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-}
-
-// Rigid, circuit-style connector: a single 90-degree jog between two points.
-// Same-row pairs get a bracket that dips below the baseline; different-row
-// pairs get a step at the vertical midpoint.
-function orthoPath(x1: number, y1: number, x2: number, y2: number) {
-  if (Math.abs(y1 - y2) < 2) {
-    const mid = Math.max(y1, y2) + 10;
-    return `M ${x1} ${y1} L ${x1} ${mid} L ${x2} ${mid} L ${x2} ${y2}`;
-  }
-  const midY = (y1 + y2) / 2;
-  return `M ${x1} ${y1} L ${x1} ${midY} L ${x2} ${midY} L ${x2} ${y2}`;
-}
-
-// One วรรค (6, 4 or 6 syllables). Line 0/1 share a row (col 1 indented / col 2);
-// line 2 spans the full row, flush with col 1's left edge (no indent).
+// One วรรค (6, 4 or 6 syllables), rendered plain — no rhyme color-coding, no
+// bold rhyme word, no sound-class label. See the SCAFFOLDING block above for
+// the retired version that had all three.
 function Phrase({
   stanza,
   line,
-  stanzaIndex,
   indent,
   full,
   small,
 }: {
   stanza: Stanza;
   line: Line;
-  stanzaIndex: number;
   indent?: boolean;
   full?: boolean;
   small?: boolean;
 }) {
-  const text = stanza.lines[line];
-  const word = stanza.hi[line];
-  const cls = stanza.cls[line];
-  const pos = text.lastIndexOf(word);
-  const pre = text.slice(0, pos);
-  const kind = line === 2 ? "end" : "start";
   return (
     <p
       style={full ? { gridColumn: "1 / -1" } : undefined}
       className={
-        `${display.className} whitespace-nowrap leading-[1.7] ` +
+        `${display.className} whitespace-nowrap leading-[1.7] text-[var(--kc-ink)] ` +
         (small ? "text-[0.92rem]" : "text-[1.05rem]") +
         (indent ? (small ? " pl-6" : " pl-8") : "")
       }
     >
-      {pre}
-      <mark
-        data-stanza={stanzaIndex}
-        data-line={line}
-        className={
-          "bg-transparent font-bold " + (kind === "end" ? "text-[var(--kc-maroon)]" : "text-[var(--kc-jade)]")
-        }
-      >
-        {word}
-        <sup className={`${ui.className} ml-0.5 text-[0.55em] font-semibold opacity-60`}>-{cls}</sup>
-      </mark>
+      {stanza.lines[line]}
     </p>
-  );
-}
-
-type ConnPath = { key: string; kind: "intra" | "inter"; d: string };
-
-// Measures the rendered rhyme-word <mark>s (and an optional pending target)
-// inside containerRef and derives rigid, right-angled SVG connector paths:
-// intra-stanza (line0<->line1) and inter-stanza (line2 -> next line0 / pending).
-function useRhymeConnectors(
-  containerRef: RefObject<HTMLElement | null>,
-  solved: number,
-  pendingRef?: RefObject<HTMLElement | null>,
-  scrollSourceRef?: RefObject<HTMLElement | null>
-) {
-  const [paths, setPaths] = useState<ConnPath[]>([]);
-  const [size, setSize] = useState({ w: 0, h: 0 });
-
-  const measure = useCallback(() => {
-    const container = containerRef.current;
-    if (!container) return;
-    const containerRect = container.getBoundingClientRect();
-
-    const points = new Map<string, { x: number; top: number; bottom: number }>();
-    container.querySelectorAll<HTMLElement>("mark[data-stanza]").forEach((m) => {
-      const r = m.getBoundingClientRect();
-      points.set(`${m.dataset.stanza}-${m.dataset.line}`, {
-        x: r.left - containerRect.left + r.width / 2,
-        top: r.top - containerRect.top,
-        bottom: r.top - containerRect.top + r.height,
-      });
-    });
-
-    const next: ConnPath[] = [];
-    for (let i = 0; i < solved; i++) {
-      const a = points.get(`${i}-0`);
-      const b = points.get(`${i}-1`);
-      if (a && b) {
-        next.push({ key: `intra-${i}`, kind: "intra", d: orthoPath(a.x, a.bottom, b.x, b.bottom) });
-      }
-      if (i < solved - 1) {
-        const c = points.get(`${i}-2`);
-        const d = points.get(`${i + 1}-0`);
-        if (c && d) {
-          next.push({ key: `inter-${i}`, kind: "inter", d: orthoPath(c.x, c.bottom, d.x, d.top) });
-        }
-      }
-    }
-    if (pendingRef?.current && solved > 0) {
-      const c = points.get(`${solved - 1}-2`);
-      const pr = pendingRef.current.getBoundingClientRect();
-      const px = pr.left - containerRect.left + pr.width / 2;
-      const py = pr.top - containerRect.top + pr.height / 2;
-      if (c) {
-        next.push({ key: "pending", kind: "inter", d: orthoPath(c.x, c.bottom, px, py) });
-      }
-    }
-
-    setPaths(next);
-    setSize({ w: container.clientWidth, h: container.clientHeight });
-  }, [containerRef, solved, pendingRef]);
-
-  useLayoutEffect(() => {
-    measure();
-  }, [measure]);
-
-  useEffect(() => {
-    const container = containerRef.current;
-    if (!container) return;
-    const ro = new ResizeObserver(() => measure());
-    ro.observe(container);
-    window.addEventListener("resize", measure);
-    const scrollEl = scrollSourceRef?.current;
-    scrollEl?.addEventListener("scroll", measure, { passive: true });
-    let cancelled = false;
-    document.fonts?.ready
-      .then(() => {
-        if (!cancelled) measure();
-      })
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-      ro.disconnect();
-      window.removeEventListener("resize", measure);
-      scrollEl?.removeEventListener("scroll", measure);
-    };
-  }, [containerRef, measure, scrollSourceRef]);
-
-  return { paths, size };
-}
-
-function Connectors({ paths, size }: { paths: ConnPath[]; size: { w: number; h: number } }) {
-  return (
-    <svg
-      aria-hidden="true"
-      className="pointer-events-none"
-      style={{ position: "absolute", top: 0, left: 0, width: size.w, height: size.h }}
-    >
-      {paths.map((p) => (
-        <path
-          key={p.key}
-          d={p.d}
-          fill="none"
-          stroke={p.kind === "intra" ? "var(--kc-jade)" : "var(--kc-maroon)"}
-          strokeWidth={1.4}
-          strokeDasharray={p.kind === "inter" ? "4 3" : undefined}
-          strokeLinecap="square"
-          strokeLinejoin="miter"
-          opacity={0.55}
-        />
-      ))}
-    </svg>
-  );
-}
-
-function Dot() {
-  return (
-    <span
-      aria-hidden="true"
-      className="h-2 w-2 shrink-0 rounded-full bg-[var(--kc-surface-2)] ring-1 ring-inset ring-[var(--kc-ink-soft)]/35"
-    />
-  );
-}
-
-// A small static legend, shown in the intro tutorial, previewing what the
-// 6 / 4 / 6 dot-and-line rhyme pattern looks like before the player sees a real one.
-function RhymeDiagram() {
-  const textProps = { fontSize: 7, className: ui.className, fill: "var(--kc-ink-soft)" } as const;
-  return (
-    <div className="mt-3.5 rounded-xl border border-[var(--kc-surface-2)] bg-[color-mix(in_srgb,var(--kc-surface-2)_55%,transparent)] p-3">
-      <p className={`${ui.className} text-[0.68rem] uppercase tracking-wide text-[var(--kc-ink-soft)]`}>
-        ตัวอย่างผังสัมผัส ๖–๔–๖ คำ
-      </p>
-      <svg
-        viewBox="0 0 220 112"
-        className="mt-2 block w-full"
-        role="img"
-        aria-label="แผนผังตัวอย่าง: คำท้ายวรรคแรกคล้องเสียงกับคำท้ายวรรคที่สองในบทเดียวกัน ส่วนคำท้ายวรรคที่สามคล้องเสียงต่อไปยังวรรคแรกของบทถัดไป ซึ่งเป็นเพียงตัวอย่างบทที่ยังไม่ได้วาง"
-      >
-        {/* intra-stanza rhyme: last word of วรรค ๑ <-> last word of วรรค ๒ */}
-        <path
-          d="M 95 18 L 95 32 L 166 32 L 166 18"
-          fill="none"
-          stroke="var(--kc-jade)"
-          strokeWidth={1.6}
-          strokeLinecap="square"
-          strokeLinejoin="miter"
-          opacity={0.8}
-        />
-        {/* inter-stanza rhyme: last word of วรรค ๓ -> first word of the next stanza's วรรค ๑ */}
-        <path
-          d="M 75 55 L 75 75 L 95 75 L 95 95"
-          fill="none"
-          stroke="var(--kc-maroon)"
-          strokeWidth={1.6}
-          strokeDasharray="3 3"
-          strokeLinecap="square"
-          strokeLinejoin="miter"
-          opacity={0.8}
-        />
-
-        {/* stanza already placed: วรรค ๑ (6), วรรค ๒ (4), วรรค ๓ (6) - solid dots */}
-        {[0, 1, 2, 3, 4, 5].map((i) => (
-          <circle
-            key={`a${i}`}
-            cx={30 + i * 13}
-            cy={18}
-            r={i === 5 ? 4.5 : 3}
-            fill={i === 5 ? "var(--kc-jade)" : "var(--kc-ink-soft)"}
-            opacity={i === 5 ? 1 : 0.4}
-          />
-        ))}
-        {[0, 1, 2, 3].map((i) => (
-          <circle
-            key={`b${i}`}
-            cx={130 + i * 12}
-            cy={18}
-            r={i === 3 ? 4.5 : 3}
-            fill={i === 3 ? "var(--kc-jade)" : "var(--kc-ink-soft)"}
-            opacity={i === 3 ? 1 : 0.4}
-          />
-        ))}
-        {[0, 1, 2, 3, 4, 5].map((i) => (
-          <circle
-            key={`c${i}`}
-            cx={10 + i * 13}
-            cy={55}
-            r={i === 5 ? 4.5 : 3}
-            fill={i === 5 ? "var(--kc-maroon)" : "var(--kc-ink-soft)"}
-            opacity={i === 5 ? 1 : 0.4}
-          />
-        ))}
-
-        {/* second placeholder paragraph: the next stanza, not placed yet - outlined/dashed dots */}
-        {[0, 1, 2, 3, 4, 5].map((i) => (
-          <circle
-            key={`a2-${i}`}
-            cx={30 + i * 13}
-            cy={95}
-            r={i === 5 ? 4.5 : 3}
-            fill="none"
-            stroke={i === 5 ? "var(--kc-jade)" : "var(--kc-ink-soft)"}
-            strokeWidth={1.3}
-            strokeDasharray="1.5 1.5"
-            opacity={i === 5 ? 0.9 : 0.4}
-          />
-        ))}
-        {[0, 1, 2, 3].map((i) => (
-          <circle
-            key={`b2-${i}`}
-            cx={130 + i * 12}
-            cy={95}
-            r={3}
-            fill="none"
-            stroke="var(--kc-ink-soft)"
-            strokeWidth={1.3}
-            strokeDasharray="1.5 1.5"
-            opacity={0.4}
-          />
-        ))}
-
-        <text x={30} y={10} {...textProps}>
-          วรรค ๑ (๖ คำ)
-        </text>
-        <text x={130} y={10} {...textProps}>
-          วรรค ๒ (๔ คำ)
-        </text>
-        <text x={10} y={47} {...textProps}>
-          วรรค ๓ (๖ คำ)
-        </text>
-        <text x={30} y={87} {...textProps}>
-          บทถัดไป (ตัวอย่าง)
-        </text>
-      </svg>
-      <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[0.72rem] text-[var(--kc-ink-soft)]">
-        <span className="inline-flex items-center gap-1.5">
-          <span className="block h-0 w-4 border-t-2 border-[var(--kc-jade)]" aria-hidden="true" />
-          สัมผัสในบทเดียวกัน
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <span className="block h-0 w-4 border-t-2 border-dashed border-[var(--kc-maroon)]" aria-hidden="true" />
-          สัมผัสต่อไปบทถัดไป
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <span className="block h-2 w-2 rounded-full border border-dashed border-[var(--kc-ink-soft)]" aria-hidden="true" />
-          บทถัดไปที่ยังไม่ได้วาง
-        </span>
-      </div>
-    </div>
-  );
-}
-
-// A "shape" placeholder for the stanza that hasn't been placed yet: 6 / 4 / 6
-// dots laid out exactly like a real stanza's phrases, inside one clickable
-// block. The last dot of the first row is the actual rhyme socket - the
-// syllable that must carry on the previous stanza's ending sound.
-function PendingStanzaBlock({
-  blockRef,
-  targetRef,
-  onActivate,
-}: {
-  blockRef: RefObject<HTMLDivElement | null>;
-  targetRef: RefObject<HTMLSpanElement | null>;
-  onActivate: () => void;
-}) {
-  return (
-    <div
-      ref={blockRef}
-      role="button"
-      tabIndex={0}
-      onClick={onActivate}
-      onKeyDown={(e) => {
-        if (e.key === "Enter" || e.key === " ") {
-          e.preventDefault();
-          onActivate();
-        }
-      }}
-      aria-label="วางบทที่เลือกไว้ที่นี่"
-      className="mt-3 cursor-pointer rounded-xl border-2 border-dashed border-[var(--kc-gold)] bg-[color-mix(in_srgb,var(--kc-gold)_6%,transparent)] p-3.5 transition-colors hover:bg-[color-mix(in_srgb,var(--kc-gold)_14%,transparent)]"
-    >
-      <div className="grid gap-x-5 gap-y-2" style={{ gridTemplateColumns: "max-content 1fr" }}>
-        <div className="flex items-center gap-1.5 pl-8">
-          {Array.from({ length: 5 }).map((_, i) => (
-            <Dot key={i} />
-          ))}
-          <span ref={targetRef} aria-hidden="true" className="flex h-6 w-6 shrink-0 items-center justify-center">
-            <span className="h-3.5 w-3.5 rounded-full border-2 border-[var(--kc-jade)] bg-[color-mix(in_srgb,var(--kc-jade)_20%,transparent)]" />
-          </span>
-        </div>
-        <div className="flex items-center gap-1.5">
-          {Array.from({ length: 4 }).map((_, i) => (
-            <Dot key={i} />
-          ))}
-        </div>
-        <div className="flex items-center gap-1.5" style={{ gridColumn: "1 / -1" }}>
-          {Array.from({ length: 6 }).map((_, i) => (
-            <Dot key={i} />
-          ))}
-        </div>
-      </div>
-    </div>
   );
 }
 
 type Status = { text: string; kind: "ok" | "bad" | "" };
 type Phase = "intro" | "playing" | "win" | "gameover";
 
+// The guided walkthrough, tap by tap: pick the right card, then tag each of the
+// clue's two key concepts on the clue side and the matching side in turn, then
+// confirm. Confirm stays disabled and the "pick a different stanza" escape hatch
+// stays hidden until every tag has been found, so the walkthrough can't be
+// short-circuited or abandoned halfway — the player always ends up at "confirm"
+// with a guaranteed full match underneath it.
+type TutorialStep = "select" | "tagClueA" | "tagAnswerA" | "tagClueB" | "tagAnswerB" | "confirm" | "done";
+
+function isTutorialGuiding(step: TutorialStep | null) {
+  return step !== null && step !== "done";
+}
+
 function ChoiceCard({
-  idx,
-  selected,
-  onToggle,
+  option,
+  onChoose,
   registerRef,
 }: {
-  idx: number;
-  selected: boolean;
-  onToggle: () => void;
-  registerRef: (idx: number, el: HTMLDivElement | null) => void;
+  option: ChoiceOption;
+  onChoose: () => void;
+  registerRef: (id: string, el: HTMLDivElement | null) => void;
 }) {
-  const st = POEM[idx];
+  const st = option.stanza;
   return (
     <div
-      ref={(el) => registerRef(idx, el)}
+      ref={(el) => registerRef(option.id, el)}
       role="button"
       tabIndex={0}
-      aria-pressed={selected}
-      aria-label="บทที่เลือกไว้ แตะเพื่อเลือก แล้วแตะบล็อกวรรคถัดไปเพื่อวาง"
+      aria-label="แตะเพื่อเลือกบทนี้เป็นคำตอบ แล้วเทียบความหมายในหน้าต่างที่เปิดขึ้น"
       onClick={(e) => {
         animate(e.currentTarget, {
           scale: reducedMotion() ? 1 : [1, 0.96, 1.015, 1],
           duration: 320,
           ease: "outBack",
         });
-        onToggle();
+        onChoose();
       }}
       onKeyDown={(e) => {
         if (e.key === "Enter" || e.key === " ") {
           e.preventDefault();
-          onToggle();
+          onChoose();
         }
       }}
-      className={
-        "relative cursor-pointer select-none rounded-xl border p-3.5 shadow-sm transition-all duration-200 " +
-        (selected
-          ? "border-[var(--kc-gold-bright)] bg-[color-mix(in_srgb,var(--kc-gold)_14%,var(--kc-surface))] shadow-[0_0_0_3px_var(--kc-gold-bright)]"
-          : "border-[var(--kc-surface-2)] bg-[var(--kc-surface)] hover:-translate-y-1 hover:border-[var(--kc-gold)] hover:shadow-md")
-      }
+      className="relative cursor-pointer select-none rounded-xl border border-[var(--kc-surface-2)] bg-[var(--kc-surface)] p-3.5 shadow-sm transition-all duration-200 hover:-translate-y-1 hover:border-[var(--kc-gold)] hover:shadow-md"
     >
-      {selected && (
-        <span
-          aria-hidden="true"
-          className="absolute -right-2.5 -top-2.5 flex h-6 w-6 items-center justify-center rounded-full bg-[var(--kc-gold-bright)] text-xs font-bold text-[var(--kc-maroon-strong)] shadow"
-        >
-          ✓
-        </span>
-      )}
       <div className="grid gap-x-4 gap-y-0.5" style={{ gridTemplateColumns: "max-content 1fr" }}>
-        <Phrase stanza={st} line={0} stanzaIndex={0} indent small />
-        <Phrase stanza={st} line={1} stanzaIndex={0} small />
-        <Phrase stanza={st} line={2} stanzaIndex={0} full small />
+        <Phrase stanza={st} line={0} indent small />
+        <Phrase stanza={st} line={1} small />
+        <Phrase stanza={st} line={2} full small />
       </div>
     </div>
   );
 }
 
-function PoemCanvas({
-  solved,
-  phase,
-  status,
-  hintPrev,
-  canvasRef,
-  scrollRef,
-  blockRef,
-  dropzoneRef,
-  onActivateDropzone,
+// Step 2 of answering: a popup comparing the clue caption against the stanza the
+// player picked in step 1. Tapping a tagged word on either side toggles it
+// selected; "ยืนยันคำตอบ" then checks how many of the clue's key concepts got a
+// match on both sides at once. A decoy can borrow one of the two concepts for
+// real, but never both — so only the actually-correct stanza can reach a full
+// match no matter how the player selects.
+//
+// Selected words use a solid maroon background with cream text (the same
+// high-contrast pairing as the app's primary buttons) instead of the old
+// gold-on-gold tint, which was hard to read against the surrounding text.
+function MatchPopup({
+  option,
+  clueTags,
+  captionText,
+  confirmRef,
+  registerTagRef,
+  onTagToggled,
+  confirmDisabled,
+  hideCancel,
+  allowedTagKey,
+  locked,
+  onCancel,
+  onConfirm,
 }: {
-  solved: number;
-  phase: Phase;
-  status: Status;
-  hintPrev: Stanza | null;
-  canvasRef: RefObject<HTMLDivElement | null>;
-  scrollRef: RefObject<HTMLOListElement | null>;
-  blockRef: RefObject<HTMLDivElement | null>;
-  dropzoneRef: RefObject<HTMLSpanElement | null>;
-  onActivateDropzone: () => void;
+  option: ChoiceOption;
+  clueTags: [Tag, Tag];
+  captionText: string;
+  confirmRef: RefObject<HTMLButtonElement | null>;
+  registerTagRef: (key: string, el: HTMLElement | null) => void;
+  onTagToggled: (side: "clue" | "answer", id: string, selected: boolean) => void;
+  confirmDisabled?: boolean;
+  hideCancel?: boolean;
+  // While the walkthrough is running, only the one tag it's currently waiting on
+  // (`${side}-${id}`) responds to taps - every other tag is inert - so a stray
+  // tap can never desync guided progress from what's actually selected. Once
+  // both pairs are found and `locked` is true (the "confirm" step), every tag
+  // is inert, so the guaranteed full match can't be undone before confirming.
+  allowedTagKey?: string | null;
+  locked?: boolean;
+  onCancel: () => void;
+  onConfirm: (matched: number, total: number) => void;
 }) {
-  const showPending = phase === "playing" && solved < TOTAL;
-  const { paths, size } = useRhymeConnectors(canvasRef, solved, showPending ? dropzoneRef : undefined, scrollRef);
+  const [clueSelected, setClueSelected] = useState<Set<string>>(new Set());
+  const [answerSelected, setAnswerSelected] = useState<Set<string>>(new Set());
 
-  // Follow the poem as new stanzas land, so the latest one (and the socket below it) stays in view.
+  const toggle = (which: "clue" | "answer", id: string) => {
+    const selected = which === "clue" ? clueSelected : answerSelected;
+    const setFn = which === "clue" ? setClueSelected : setAnswerSelected;
+    const nowSelected = !selected.has(id);
+    const next = new Set(selected);
+    if (nowSelected) next.add(id);
+    else next.delete(id);
+    setFn(next);
+    // Called after the state update above, not from inside its updater, so this
+    // parent-driven setTutorialStep() doesn't fire mid-render of MatchPopup.
+    onTagToggled(which, id, nowSelected);
+  };
+
+  // Splits `text` around each tag whose literal substring is found in it, in
+  // left-to-right order, and wraps each found tag in a tappable <mark> (also
+  // registered by `${side}-${id}` so the tutorial's Spotlight can ring it).
+  // Tags with no match in this particular string (e.g. a stanza-side tag
+  // whose `line` doesn't match the line being rendered) are simply skipped.
+  const renderWithTags = (text: string, tags: Tag[], selected: Set<string>, side: "clue" | "answer") => {
+    const found = tags
+      .map((t) => ({ tag: t, idx: text.indexOf(t.text) }))
+      .filter((f) => f.idx >= 0 && f.tag.text.length > 0)
+      .sort((a, b) => a.idx - b.idx);
+
+    const nodes: ReactNode[] = [];
+    let cursor = 0;
+    found.forEach((f) => {
+      if (f.idx > cursor) nodes.push(<span key={`plain-${side}-${f.tag.id}`}>{text.slice(cursor, f.idx)}</span>);
+      const isSel = selected.has(f.tag.id);
+      const key = `${side}-${f.tag.id}`;
+      const interactive = !locked && (allowedTagKey == null || allowedTagKey === key);
+      nodes.push(
+        <mark
+          key={f.tag.id}
+          ref={(el) => registerTagRef(key, el)}
+          role={interactive ? "button" : undefined}
+          tabIndex={interactive ? 0 : undefined}
+          onClick={interactive ? () => toggle(side, f.tag.id) : undefined}
+          onKeyDown={
+            interactive
+              ? (e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    toggle(side, f.tag.id);
+                  }
+                }
+              : undefined
+          }
+          className={
+            "rounded px-1 font-semibold transition-colors " +
+            (interactive ? "cursor-pointer " : "cursor-default ") +
+            (isSel
+              ? "bg-[var(--kc-maroon)] text-[#fdf4e1] ring-2 ring-[var(--kc-gold-bright)]"
+              : "bg-[color-mix(in_srgb,var(--kc-gold)_22%,transparent)] text-[var(--kc-ink)] " +
+                (interactive ? "hover:bg-[color-mix(in_srgb,var(--kc-gold)_38%,transparent)]" : "opacity-60"))
+          }
+        >
+          {f.tag.text}
+        </mark>
+      );
+      cursor = f.idx + f.tag.text.length;
+    });
+    if (cursor < text.length) nodes.push(<span key={`plain-end-${side}`}>{text.slice(cursor)}</span>);
+    return nodes;
+  };
+
+  const handleConfirm = () => {
+    if (confirmDisabled) return;
+    let matched = 0;
+    clueTags.forEach((t) => {
+      if (clueSelected.has(t.id) && answerSelected.has(t.id)) matched += 1;
+    });
+    onConfirm(matched, clueTags.length);
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4" onClick={hideCancel ? undefined : onCancel}>
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="w-full max-w-lg rounded-2xl border border-[var(--kc-gold)] bg-[var(--kc-surface)] p-5 shadow-2xl"
+      >
+        <p className="text-xs uppercase tracking-wider text-[var(--kc-gold)]">เทียบความหมาย</p>
+        <h3 className={`${display.className} mt-1 text-lg font-semibold`}>
+          แตะคำในเนื้อเรื่อง แล้วแตะคำในบทที่เลือก ที่มีความหมายตรงกัน (เลือกได้หลายคำ)
+        </h3>
+
+        <div className="mt-3 rounded-xl border border-[var(--kc-surface-2)] bg-[var(--kc-surface-2)]/30 p-3">
+          <p className={`${ui.className} text-[0.68rem] uppercase tracking-wide text-[var(--kc-ink-soft)]`}>
+            เนื้อเรื่องบทถัดไป
+          </p>
+          <p className={`${display.className} mt-1 text-[1.02rem] leading-relaxed`}>
+            {renderWithTags(captionText, clueTags, clueSelected, "clue")}
+          </p>
+        </div>
+
+        <div className="mt-3 rounded-xl border border-[var(--kc-surface-2)] bg-[var(--kc-surface-2)]/30 p-3">
+          <p className={`${ui.className} text-[0.68rem] uppercase tracking-wide text-[var(--kc-ink-soft)]`}>
+            บทที่คุณเลือก
+          </p>
+          <div className="mt-1 flex flex-col gap-0.5">
+            {([0, 1, 2] as Line[]).map((line) => (
+              <p key={line} className={`${display.className} text-[1.02rem] leading-relaxed`}>
+                {renderWithTags(
+                  option.stanza.lines[line],
+                  option.tags.filter((t) => t.line === line),
+                  answerSelected,
+                  "answer"
+                )}
+              </p>
+            ))}
+          </div>
+        </div>
+
+        <div className="mt-4 flex items-center justify-end gap-2">
+          {!hideCancel && (
+            <button type="button" onClick={onCancel} className="px-3 py-2 text-sm text-[var(--kc-ink-soft)] underline">
+              เลือกบทอื่น
+            </button>
+          )}
+          <button
+            ref={confirmRef}
+            type="button"
+            disabled={confirmDisabled}
+            onClick={handleConfirm}
+            className={
+              "rounded-lg border border-[var(--kc-gold)] px-4 py-2 text-sm font-semibold text-[#fdf4e1] " +
+              (confirmDisabled
+                ? "cursor-not-allowed bg-[var(--kc-maroon)]/45 opacity-50"
+                : "bg-[var(--kc-maroon)] hover:bg-[var(--kc-maroon-strong)]")
+            }
+          >
+            ยืนยันคำตอบ
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function PoemCanvas({ solved, phase, status }: { solved: number; phase: Phase; status: Status }) {
+  const lastIndex = solved - 1;
+  const stanzaRef = useRef<HTMLDivElement>(null);
+
+  // Slow reveal for the newly-placed stanza. Only the most-recent stanza is ever
+  // rendered, so there's nothing behind it to scroll back to — the "can't scroll
+  // back" requirement is satisfied by there simply being no history to scroll
+  // through, while this animation still gives each new placement a slow,
+  // one-directional entrance instead of popping in instantly.
   useEffect(() => {
-    const el = scrollRef.current;
-    if (!el) return;
-    el.scrollTo({ top: el.scrollHeight, behavior: reducedMotion() ? "auto" : "smooth" });
-  }, [solved, scrollRef]);
+    if (!stanzaRef.current || reducedMotion()) return;
+    const a = animate(stanzaRef.current, {
+      translateY: [-18, 0],
+      opacity: [0, 1],
+      duration: 1100,
+      ease: "outQuad",
+    });
+    return () => {
+      a.revert();
+    };
+  }, [solved]);
 
   return (
     <div>
-      <div ref={canvasRef} className="relative">
-        <Connectors paths={paths} size={size} />
-        <ol
-          ref={scrollRef}
-          className="grid max-h-[42vh] gap-x-5 gap-y-1 overflow-y-auto overflow-x-auto"
-          style={{ gridTemplateColumns: "max-content 1fr" }}
-        >
-          {POEM.slice(0, solved).map((st, i) => (
-            <li key={i} style={{ display: "contents" }}>
-              <span
-                className={`${ui.className} ${i === 0 ? "" : "mt-2"} block text-[0.68rem] tracking-wide text-[var(--kc-ink-soft)]`}
-                style={{ gridColumn: "1 / -1" }}
-              >
-                ๏ บทที่ {thaiNum(i + 1)}
-              </span>
-              <Phrase stanza={st} line={0} stanzaIndex={i} indent />
-              <Phrase stanza={st} line={1} stanzaIndex={i} />
-              <Phrase stanza={st} line={2} stanzaIndex={i} full />
-            </li>
-          ))}
-        </ol>
-        {showPending && (
-          <PendingStanzaBlock blockRef={blockRef} targetRef={dropzoneRef} onActivate={onActivateDropzone} />
+      <div
+        ref={stanzaRef}
+        className="grid gap-x-5 gap-y-1 overflow-x-auto"
+        style={{ gridTemplateColumns: "max-content 1fr" }}
+      >
+        {lastIndex >= 0 && (
+          <>
+            <span
+              className={`${ui.className} block text-[0.68rem] tracking-wide text-[var(--kc-ink-soft)]`}
+              style={{ gridColumn: "1 / -1" }}
+            >
+              ๏ บทที่ {thaiNum(lastIndex + 1)}
+            </span>
+            <Phrase stanza={POEM[lastIndex]} line={0} indent />
+            <Phrase stanza={POEM[lastIndex]} line={1} />
+            <Phrase stanza={POEM[lastIndex]} line={2} full />
+          </>
         )}
       </div>
 
-      {phase === "playing" && hintPrev && (
+      {phase === "playing" && solved < TOTAL && (
         <div className="mt-3 text-center">
           <p className="text-[0.88rem] text-[var(--kc-ink-soft)]">
-            หาบทที่คำท้ายวรรคแรกคล้องเสียง{" "}
-            <mark className="bg-transparent font-bold text-[var(--kc-maroon)]">
-              {hintPrev.hi[2]}
-              <sup className="ml-0.5 text-[0.55em] font-semibold opacity-60">-{hintPrev.cls[2]}</sup>
-            </mark>{" "}
-            แล้วแตะบล็อกด้านบนเพื่อวาง
+            เนื้อเรื่องบทถัดไป:{" "}
+            <span className={`${display.className} font-medium text-[var(--kc-ink)]`}>{CAPTIONS[solved]}</span>
           </p>
           <p
             aria-live="polite"
@@ -621,7 +594,7 @@ function PoemCanvas({
                   : "text-transparent")
             }
           >
-            {status.text || " "}
+            {status.text || " "}
           </p>
         </div>
       )}
@@ -629,7 +602,7 @@ function PoemCanvas({
   );
 }
 
-// --- Storyboard: one comic-panel image per stanza, from /public/erawan/<n>.png.
+// One comic-panel image per stanza, from /public/erawan/<n>.png.
 // Falls back to a same-sized [placeholder] box when that file hasn't been added yet.
 
 function ComicFrame({ index }: { index: number }) {
@@ -654,144 +627,59 @@ function ComicFrame({ index }: { index: number }) {
   );
 }
 
-// The game's one and only "recap": all nine comic panels, always fully browsable
-// (unlike the in-game sidebar, which only reveals panels as they're solved), with every
-// caption run together into one paragraph and the sentence matching the current image
-// highlighted. Shown before the player's first move, and reopenable from the sidebar.
-function StoryOverviewCarousel() {
-  const [active, setActive] = useState(0);
-
-  return (
-    <div>
-      <ComicFrame index={active} key={active} />
-      <p className={`${display.className} mt-3 text-left text-sm leading-relaxed`}>
-        {CAPTIONS.map((caption, i) => (
-          <span
-            key={i}
-            className={
-              i === active
-                ? "font-semibold text-[var(--kc-maroon)]"
-                : "text-[var(--kc-ink-soft)] opacity-50"
-            }
-          >
-            {caption}
-            {i < CAPTIONS.length - 1 ? " " : ""}
-          </span>
-        ))}
-      </p>
-      <div className="mt-3 flex items-center justify-between gap-2">
-        <button
-          type="button"
-          onClick={() => setActive((a) => Math.max(0, a - 1))}
-          disabled={active === 0}
-          aria-label="ภาพก่อนหน้า"
-          className="rounded-full border border-[var(--kc-surface-2)] px-2.5 py-1 text-sm text-[var(--kc-ink-soft)] disabled:opacity-30"
-        >
-          ‹
-        </button>
-        <div className="flex flex-wrap items-center justify-center gap-1.5">
-          {Array.from({ length: TOTAL }).map((_, i) => (
-            <button
-              key={i}
-              type="button"
-              onClick={() => setActive(i)}
-              aria-label={`ไปที่บทที่ ${thaiNum(i + 1)}`}
-              className={
-                "h-2 w-2 rounded-full transition-colors " +
-                (i === active ? "bg-[var(--kc-maroon)]" : "bg-[var(--kc-surface-2)]")
-              }
-            />
-          ))}
-        </div>
-        <button
-          type="button"
-          onClick={() => setActive((a) => Math.min(TOTAL - 1, a + 1))}
-          disabled={active === TOTAL - 1}
-          aria-label="ภาพถัดไป"
-          className="rounded-full border border-[var(--kc-surface-2)] px-2.5 py-1 text-sm text-[var(--kc-ink-soft)] disabled:opacity-30"
-        >
-          ›
-        </button>
-      </div>
-    </div>
-  );
-}
-
-function Storyboard({
-  solvedCount,
-  onOpenRecap,
-}: {
-  solvedCount: number;
-  onOpenRecap: () => void;
-}) {
-  const [active, setActive] = useState(0);
-  const prevCountRef = useRef(solvedCount);
-
-  useEffect(() => {
-    if (solvedCount > prevCountRef.current) setActive(solvedCount - 1);
-    prevCountRef.current = solvedCount;
-  }, [solvedCount]);
-
-  if (solvedCount < 1) return null;
-
-  const frames = Math.min(solvedCount, TOTAL);
-  const safeActive = Math.min(active, frames - 1);
-
-  return (
-    <div className="rounded-2xl border border-[var(--kc-surface-2)] bg-[var(--kc-surface)] p-4 shadow-sm">
-      <p className={`${ui.className} mb-2 text-[0.7rem] uppercase tracking-wider text-[var(--kc-ink-soft)]`}>
-        สมุดภาพเล่าเรื่อง · บทที่ {thaiNum(safeActive + 1)}
-      </p>
-      <ComicFrame index={safeActive} key={safeActive} />
-      <button
-        type="button"
-        onClick={onOpenRecap}
-        className={`${ui.className} mt-2.5 w-full rounded-lg border border-[var(--kc-surface-2)] px-3 py-2 text-sm text-[var(--kc-ink-soft)] transition-colors hover:border-[var(--kc-gold)] hover:text-[var(--kc-ink)]`}
-      >
-        ดูเรื่องย่อทั้งหมด
-      </button>
-      <p className={`${display.className} mt-2.5 text-[0.95rem] leading-relaxed`}>{CAPTIONS[safeActive]}</p>
-      <div className="mt-3 flex items-center justify-between gap-2">
-        <button
-          type="button"
-          onClick={() => setActive((a) => Math.max(0, a - 1))}
-          disabled={safeActive === 0}
-          aria-label="ภาพก่อนหน้า"
-          className="rounded-full border border-[var(--kc-surface-2)] px-2.5 py-1 text-sm text-[var(--kc-ink-soft)] disabled:opacity-30"
-        >
-          ‹
-        </button>
-        <div className="flex flex-wrap items-center justify-center gap-1.5">
-          {Array.from({ length: frames }).map((_, i) => (
-            <button
-              key={i}
-              type="button"
-              onClick={() => setActive(i)}
-              aria-label={`ไปที่บทที่ ${thaiNum(i + 1)}`}
-              className={
-                "h-2 w-2 rounded-full transition-colors " +
-                (i === safeActive ? "bg-[var(--kc-maroon)]" : "bg-[var(--kc-surface-2)]")
-              }
-            />
-          ))}
-        </div>
-        <button
-          type="button"
-          onClick={() => setActive((a) => Math.min(frames - 1, a + 1))}
-          disabled={safeActive === frames - 1}
-          aria-label="ภาพถัดไป"
-          className="rounded-full border border-[var(--kc-surface-2)] px-2.5 py-1 text-sm text-[var(--kc-ink-soft)] disabled:opacity-30"
-        >
-          ›
-        </button>
-      </div>
-    </div>
-  );
-}
+/* ============================================================================
+ * SKIPPED (disabled) — kept here, inert, for future recall.
+ *
+ * The game used to show a "story so far" recap modal (all nine comic panels,
+ * browsable, with the caption matching the current panel highlighted) right
+ * after the intro, before the interactive walkthrough ever started. That
+ * extra stop was removed — restart() now goes straight from the intro into
+ * the tutorial (or straight into play, for a returning player) — but the
+ * carousel itself is kept here in case it's wanted again later.
+ *
+ * function StoryOverviewCarousel() {
+ *   const [active, setActive] = useState(0);
+ *   return (
+ *     <div>
+ *       <ComicFrame index={active} key={active} />
+ *       <p className={`${display.className} mt-3 text-left text-sm leading-relaxed`}>
+ *         {CAPTIONS.map((caption, i) => (
+ *           <span key={i} className={i === active ? "font-semibold text-[var(--kc-maroon)]" : "text-[var(--kc-ink-soft)] opacity-50"}>
+ *             {caption}
+ *             {i < CAPTIONS.length - 1 ? " " : ""}
+ *           </span>
+ *         ))}
+ *       </p>
+ *       <div className="mt-3 flex items-center justify-between gap-2">
+ *         <button type="button" onClick={() => setActive((a) => Math.max(0, a - 1))} disabled={active === 0} aria-label="ภาพก่อนหน้า" className="rounded-full border border-[var(--kc-surface-2)] px-2.5 py-1 text-sm text-[var(--kc-ink-soft)] disabled:opacity-30">‹</button>
+ *         <div className="flex flex-wrap items-center justify-center gap-1.5">
+ *           {Array.from({ length: TOTAL }).map((_, i) => (
+ *             <button key={i} type="button" onClick={() => setActive(i)} aria-label={`ไปที่บทที่ ${thaiNum(i + 1)}`} className={"h-2 w-2 rounded-full transition-colors " + (i === active ? "bg-[var(--kc-maroon)]" : "bg-[var(--kc-surface-2)]")} />
+ *           ))}
+ *         </div>
+ *         <button type="button" onClick={() => setActive((a) => Math.min(TOTAL - 1, a + 1))} disabled={active === TOTAL - 1} aria-label="ภาพถัดไป" className="rounded-full border border-[var(--kc-surface-2)] px-2.5 py-1 text-sm text-[var(--kc-ink-soft)] disabled:opacity-30">›</button>
+ *       </div>
+ *     </div>
+ *   );
+ * }
+ *
+ * // Recap modal JSX that used to sit between the intro and the tutorial:
+ * // {recapOpen && (
+ * //   <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-5" onClick={closeRecap}>
+ * //     <div onClick={(e) => e.stopPropagation()} className="w-full max-w-md rounded-2xl border border-[var(--kc-gold)] bg-[var(--kc-surface)] p-6 shadow-2xl">
+ * //       <p className="text-xs uppercase tracking-wider text-[var(--kc-gold)]">คำแนะนำ</p>
+ * //       <h2 className={`${display.className} mt-1.5 text-2xl font-semibold`}>เรื่องย่อบทพากย์เอราวัณ</h2>
+ * //       <p className="mt-2 text-left text-sm leading-relaxed text-[var(--kc-ink-soft)]">ไล่ดูภาพเพื่อทวนเนื้อเรื่องทั้งหมด ประโยคที่ตรงกับภาพจะไฮไลต์ไว้ให้</p>
+ * //       <div className="mt-3"><StoryOverviewCarousel /></div>
+ * //       <button type="button" onClick={closeRecap} className="mt-5 w-full rounded-lg border border-[var(--kc-gold)] bg-[var(--kc-maroon)] px-5 py-2.5 text-sm font-semibold text-[#fdf4e1] hover:bg-[var(--kc-maroon-strong)]">เข้าใจแล้ว ไปเล่นต่อ</button>
+ * //     </div>
+ * //   </div>
+ * // )}
+ * ============================================================================ */
 
 // First-play walkthrough: dims the screen and rings whatever element the
 // player should act on next, with a short instruction bubble beside it.
-// pointer-events stay off so the real card/block underneath still gets the click.
+// pointer-events stay off so the real card/button underneath still gets the click.
 function Spotlight({ getTarget, message }: { getTarget: () => HTMLElement | null; message: string }) {
   const [rect, setRect] = useState<{ top: number; left: number; width: number; height: number } | null>(null);
 
@@ -822,7 +710,7 @@ function Spotlight({ getTarget, message }: { getTarget: () => HTMLElement | null
   const placeBelow = typeof window === "undefined" || rect.top + rect.height + pad + 70 < window.innerHeight;
 
   return (
-    <div className="pointer-events-none fixed inset-0 z-40">
+    <div className="pointer-events-none fixed inset-0 z-[70]">
       <div
         className="absolute rounded-xl transition-all duration-200"
         style={{
@@ -850,11 +738,10 @@ export default function KapChabangPage() {
   const [phase, setPhase] = useState<Phase>("intro");
   const [solvedCount, setSolvedCount] = useState(1);
   const [hearts, setHearts] = useState(MAX_HEARTS);
-  const [selected, setSelected] = useState<number | null>(null);
   const [status, setStatus] = useState<Status>({ text: "", kind: "" });
   const [helpOpen, setHelpOpen] = useState(false);
-  const [recapOpen, setRecapOpen] = useState(false);
-  const [tutorialStep, setTutorialStep] = useState<"select" | "submit" | "done" | null>(null);
+  const [popupOption, setPopupOption] = useState<ChoiceOption | null>(null);
+  const [tutorialStep, setTutorialStep] = useState<TutorialStep | null>(null);
   // Lazy-read once per mount: whether this browser has already finished the walkthrough.
   const [tutorialDone] = useState(() => {
     if (typeof window === "undefined") return false;
@@ -865,16 +752,16 @@ export default function KapChabangPage() {
     }
   });
 
-  const canvasRef = useRef<HTMLDivElement>(null);
-  const blockRef = useRef<HTMLDivElement>(null);
-  const dropzoneRef = useRef<HTMLSpanElement>(null);
-  const scrollRef = useRef<HTMLOListElement>(null);
   const heartsRef = useRef<HTMLDivElement>(null);
   const confettiRef = useRef<HTMLDivElement>(null);
   const reactionRef = useRef<HTMLDivElement>(null);
   const reactionTimeoutRef = useRef<number | null>(null);
+  const confirmRef = useRef<HTMLButtonElement>(null);
   const [reaction, setReaction] = useState<{ src: string; kind: "right" | "wrong" } | null>(null);
-  const cardRefs = useRef<Map<number, HTMLDivElement>>(new Map());
+  const cardRefs = useRef<Map<string, HTMLDivElement>>(new Map());
+  // Popup tag elements, keyed "clue-<id>" / "answer-<id>", so the tutorial's
+  // Spotlight can ring the exact word it wants the player to tap next.
+  const tagRefs = useRef<Map<string, HTMLElement>>(new Map());
   const solvedCountRef = useRef(solvedCount);
   const heartsValueRef = useRef(hearts);
   const prevHeartsRef = useRef(hearts);
@@ -890,26 +777,26 @@ export default function KapChabangPage() {
     tutorialStepRef.current = tutorialStep;
   }, [tutorialStep]);
 
-  // First-timers: once the recap is dismissed, kick off the live walkthrough (the recap's
-  // own backdrop blocks the board underneath, so phase/solvedCount are still at their
-  // just-started values whenever this actually runs).
-  const closeRecap = useCallback(() => {
-    setRecapOpen(false);
-    if (!tutorialDone) setTutorialStep("select");
-  }, [tutorialDone]);
+  // The round's clue tags - the two key concepts the popup will ask the player
+  // to match. Computed up front so the tutorial-progression callback below can
+  // check tapped ids against it without re-deriving it itself.
+  const clueTags = useMemo(() => CLUE_TAGS[solvedCount] ?? FALLBACK_TAGS, [solvedCount]);
 
+  // No more story recap - restart() goes straight from the intro into the
+  // walkthrough (first-timers) or straight into play (everyone else).
   const restart = useCallback(() => {
     setSolvedCount(1);
     setHearts(MAX_HEARTS);
-    setSelected(null);
     setStatus({ text: "", kind: "" });
+    setPopupOption(null);
     setPhase("playing");
-    setRecapOpen(true);
-  }, []);
+    setTutorialStep(tutorialDone ? null : "select");
+  }, [tutorialDone]);
 
-  // A fresh set of 3 candidate cards for the stanza currently being solved.
+  // A fresh set of 3 candidate cards for the stanza currently being solved: the
+  // correct one plus its 2 meaning-alike decoys.
   const choices = useMemo(
-    () => (phase === "playing" && solvedCount < TOTAL ? pickChoices(solvedCount, solvedCount - 1) : []),
+    () => (phase === "playing" && solvedCount < TOTAL ? buildChoiceOptions(solvedCount) : []),
     [phase, solvedCount]
   );
 
@@ -924,23 +811,6 @@ export default function KapChabangPage() {
     }
     prevHeartsRef.current = hearts;
   }, [hearts]);
-
-  // Pulse-glow the active stanza's ending rhyme word so players know what to match next.
-  useEffect(() => {
-    if (phase !== "playing" || reducedMotion()) return;
-    const mark = scrollRef.current?.querySelector<HTMLElement>('li:last-child mark[data-line="2"]');
-    if (!mark) return;
-    const glow = animate(mark, {
-      opacity: [1, 0.55],
-      duration: 900,
-      loop: true,
-      alternate: true,
-      ease: "inOutSine",
-    });
-    return () => {
-      glow.revert();
-    };
-  }, [phase, solvedCount]);
 
   // Slide a random reaction sticker up from the bottom of the screen, hold it a couple
   // seconds, then slide it back down and unmount. Lives on a ref (not an effect) since
@@ -971,42 +841,49 @@ export default function KapChabangPage() {
     }, 1600);
   }, []);
 
-  const attemptPlace = useCallback((idx: number, el: HTMLDivElement) => {
+  // Resolves a MatchPopup result: `matched` is how many of the clue's key concepts
+  // got tagged on both the clue and the chosen stanza; `total` is always 2. A full
+  // match (matched === total) places the stanza; anything less costs a heart
+  // (outside the tutorial) and leaves the player to try again.
+  const attemptPlace = useCallback((option: ChoiceOption, el: HTMLDivElement, matched: number, total: number) => {
     const target = solvedCountRef.current;
-    if (idx === target) {
+    const fullMatch = matched >= total;
+
+    if (fullMatch) {
       animate(el, {
         scale: reducedMotion() ? 1 : [1, 1.06, 0.2],
         opacity: [1, 1, 0],
         duration: 460,
         ease: "outExpo",
       });
-      setStatus({ text: "ถูกต้อง! สัมผัสคล้องจองกัน", kind: "ok" });
-      // No reaction sticker while the first-time walkthrough is still guiding them.
-      if (tutorialStepRef.current !== "select" && tutorialStepRef.current !== "submit") {
+      setStatus({ text: "ถูกต้อง! ความหมายตรงกัน", kind: "ok" });
+      // No reaction sticker while the walkthrough is still guiding them.
+      if (!isTutorialGuiding(tutorialStepRef.current)) {
         triggerReaction("right");
       }
       window.setTimeout(() => {
         const next = target + 1;
-        if (tutorialStepRef.current === "submit") {
-          // That was the guided practice placement - finish the walkthrough, then do a
-          // real browser refresh (not a soft in-place reset) so the game comes back
-          // completely clean. The flag below survives the reload, so it won't trigger again.
+        if (tutorialStepRef.current === "confirm") {
+          // That was the guided practice placement - mark the walkthrough done (so it
+          // never shows again) and show a brief "got it" banner, then carry straight on
+          // into real play with the next stanza. No page reload: the player keeps the
+          // run they're already on instead of losing it to a refresh.
           try {
             window.localStorage.setItem(TUTORIAL_STORAGE_KEY, "1");
           } catch {
             // ignore
           }
           setTutorialStep("done");
-          setStatus({ text: "", kind: "" });
-          setSelected(null);
           window.setTimeout(() => {
-            window.location.reload();
-          }, 1600);
+            setTutorialStep(null);
+            setSolvedCount(next);
+            setStatus({ text: "", kind: "" });
+            if (next >= TOTAL) setPhase("win");
+          }, 1200);
           return;
         }
         setSolvedCount(next);
         setStatus({ text: "", kind: "" });
-        setSelected(null);
         if (next >= TOTAL) setPhase("win");
       }, 440);
     } else {
@@ -1016,18 +893,18 @@ export default function KapChabangPage() {
         ease: "inOutSine",
       });
 
-      const required = POEM[target - 1];
-      const chosen = POEM[idx];
-      const soundMatches = chosen.cls[0] === required.cls[2];
-
       setStatus({
-        text: soundMatches
-          ? "สัมผัสคำถูกแล้ว แต่เนื้อเรื่องยังไม่ต่อกัน ลองเลือกบทอื่นที่เข้าเรื่องมากกว่านี้ดูนะ"
-          : `เกือบแล้ว! คำท้ายวรรคแรกยังไม่คล้องเสียงกัน ต้องการเสียง "-${required.cls[2]}" แบบคำว่า "${required.hi[2]}" แต่บทนี้ลงท้ายด้วยเสียง "-${chosen.cls[0]}" แบบคำว่า "${chosen.hi[0]}" ลองหาบทที่ลงเสียงเดียวกันอีกครั้งนะ`,
+        text:
+          matched > 0
+            ? "ใกล้เคียงแล้ว! มีบางคำตรงกัน แต่ยังไม่ครบทุกประเด็นของเรื่อง ลองหาคำที่ตรงกันอีกคำในบทนี้ หรือเลือกบทอื่นดูนะ"
+            : "คำที่เลือกยังไม่มีความหมายตรงกันเลย ลองแตะคำอื่นในเนื้อเรื่องกับบทที่เลือก หรือเลือกบทอื่นดูนะ",
         kind: "bad",
       });
-      // No heart cost (and no reaction sticker) while the first-time walkthrough is still guiding them.
-      if (tutorialStepRef.current !== "select" && tutorialStepRef.current !== "submit") {
+      // No heart cost (and no reaction sticker) while the walkthrough is guiding them -
+      // though in practice the walkthrough never reaches here: confirm stays disabled
+      // until both required tag pairs are selected, so its one confirm press always
+      // lands a full match.
+      if (!isTutorialGuiding(tutorialStepRef.current)) {
         triggerReaction("wrong");
         const next = Math.max(0, heartsValueRef.current - 1);
         setHearts(next);
@@ -1036,13 +913,63 @@ export default function KapChabangPage() {
     }
   }, [triggerReaction]);
 
-  const handleDropzoneActivate = useCallback(() => {
-    if (selected == null) return;
-    const el = cardRefs.current.get(selected);
-    if (!el) return;
-    attemptPlace(selected, el);
-    setSelected(null);
-  }, [selected, attemptPlace]);
+  // Step 1: choosing a card opens the MatchPopup immediately (no separate "drop"
+  // tap anymore). During the walkthrough, a wrong pick is simply ignored (the
+  // spotlight stays on the correct card) so there's no way to wander off down
+  // the wrong path; picking the correct one advances to tagging its first concept.
+  const handleChooseCard = useCallback((option: ChoiceOption) => {
+    // "done" means the guided walkthrough just finished and the brief "got it" banner
+    // is showing while attemptPlace waits to carry on into the next stanza - block
+    // further picks so a stray tap in that window can't double-advance the round.
+    if (tutorialStepRef.current === "done") return;
+    if (tutorialStepRef.current === "select" && !option.correct) return;
+    setPopupOption(option);
+    if (tutorialStepRef.current === "select" && option.correct) {
+      setTutorialStep("tagClueA");
+    }
+  }, []);
+
+  // Drives the walkthrough one tap at a time: each step only advances once the
+  // specific concept id it's waiting for gets tapped on the specific side it's
+  // waiting for. Tapping anything else (or de-selecting) is a no-op, so the
+  // player can't skip ahead or wander off step order.
+  const handleTagToggled = useCallback((side: "clue" | "answer", id: string, selected: boolean) => {
+    if (!selected) return;
+    const [a, b] = clueTags;
+    switch (tutorialStepRef.current) {
+      case "tagClueA":
+        if (side === "clue" && id === a.id) setTutorialStep("tagAnswerA");
+        break;
+      case "tagAnswerA":
+        if (side === "answer" && id === a.id) setTutorialStep("tagClueB");
+        break;
+      case "tagClueB":
+        if (side === "clue" && id === b.id) setTutorialStep("tagAnswerB");
+        break;
+      case "tagAnswerB":
+        if (side === "answer" && id === b.id) setTutorialStep("confirm");
+        break;
+      default:
+        break;
+    }
+  }, [clueTags]);
+
+  const registerTagRef = useCallback((key: string, el: HTMLElement | null) => {
+    if (el) tagRefs.current.set(key, el);
+    else tagRefs.current.delete(key);
+  }, []);
+
+  // Step 2: the popup reports how many concepts matched; resolve it the same way
+  // the old rhyme check used to, via attemptPlace.
+  const handlePopupConfirm = useCallback((matched: number, total: number) => {
+    setPopupOption((current) => {
+      if (current) {
+        const el = cardRefs.current.get(current.id);
+        if (el) attemptPlace(current, el, matched, total);
+      }
+      return null;
+    });
+  }, [attemptPlace]);
 
   // Confetti on win.
   useEffect(() => {
@@ -1076,8 +1003,6 @@ export default function KapChabangPage() {
       layer.innerHTML = "";
     };
   }, [phase]);
-
-  const hintPrev = solvedCount > 0 ? POEM[solvedCount - 1] : null;
 
   return (
     <div className={`${ui.className} kc-root min-h-full flex-1 bg-[var(--kc-bg)] text-[var(--kc-ink)]`}>
@@ -1118,54 +1043,36 @@ export default function KapChabangPage() {
           </div>
         </header>
 
-        <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-[1fr_320px] lg:items-start">
-          <main className="flex flex-col gap-6">
-            <section className="rounded-2xl border border-[var(--kc-surface-2)] bg-[var(--kc-surface)] p-4 shadow-sm">
-              <PoemCanvas
-                solved={solvedCount}
-                phase={phase}
-                status={status}
-                hintPrev={hintPrev}
-                canvasRef={canvasRef}
-                scrollRef={scrollRef}
-                blockRef={blockRef}
-                dropzoneRef={dropzoneRef}
-                onActivateDropzone={handleDropzoneActivate}
-              />
-            </section>
+        <main className="mt-6 flex flex-col gap-6">
+          <section className="rounded-2xl border border-[var(--kc-surface-2)] bg-[var(--kc-surface)] p-4 shadow-sm">
+            <PoemCanvas solved={solvedCount} phase={phase} status={status} />
+          </section>
 
-            {phase === "playing" && (
-              <section aria-label="เลือกบทต่อไป" className="flex flex-col gap-2.5">
-                <p className="text-sm text-[var(--kc-ink-soft)]">
-                  แตะเลือกบทที่คำท้ายวรรคแรกคล้องเสียงกับคำท้ายบทก่อนหน้า แล้วแตะบล็อกด้านบนเพื่อวาง
-                </p>
-                <div className="flex flex-col gap-3">
-                  {choices.map((idx) => (
-                    <ChoiceCard
-                      // Keyed per round (not just by idx): a distractor can legitimately repeat
-                      // across rounds, but its card must always mount fresh. Reusing the same
-                      // DOM node would inherit the anime.js opacity/scale left over from the
-                      // previous round's correct-answer fade-out, since React never owns that
-                      // inline style and so never resets it - that was the "card goes blank" bug.
-                      key={`${solvedCount}-${idx}`}
-                      idx={idx}
-                      selected={selected === idx}
-                      onToggle={() => {
-                        const next = selected === idx ? null : idx;
-                        setSelected(next);
-                        if (tutorialStep === "select" && next === solvedCount) {
-                          setTutorialStep("submit");
-                        }
-                      }}
-                      registerRef={(i, el) => {
-                        if (el) cardRefs.current.set(i, el);
-                        else cardRefs.current.delete(i);
-                      }}
-                    />
-                  ))}
-                </div>
-              </section>
-            )}
+          {phase === "playing" && (
+            <section aria-label="เลือกบทต่อไป" className="flex flex-col gap-2.5">
+              <p className="text-sm text-[var(--kc-ink-soft)]">
+                แตะเลือกบทที่คิดว่าเนื้อเรื่องต่อเนื่องกับตอนก่อนหน้า แล้วเทียบคำที่มีความหมายตรงกันในหน้าต่างที่เปิดขึ้น
+              </p>
+              <div className="flex flex-col gap-3">
+                {choices.map((option) => (
+                  <ChoiceCard
+                    // Keyed per round (not just by option id): a decoy's id can repeat across
+                    // rounds, but its card must always mount fresh. Reusing the same DOM node
+                    // would inherit the anime.js opacity/scale left over from the previous
+                    // round's correct-answer fade-out, since React never owns that inline
+                    // style and so never resets it - that was the "card goes blank" bug.
+                    key={`${solvedCount}-${option.id}`}
+                    option={option}
+                    onChoose={() => handleChooseCard(option)}
+                    registerRef={(id, el) => {
+                      if (el) cardRefs.current.set(id, el);
+                      else cardRefs.current.delete(id);
+                    }}
+                  />
+                ))}
+              </div>
+            </section>
+          )}
 
             <footer className="text-center">
               <button
@@ -1182,13 +1089,13 @@ export default function KapChabangPage() {
                     <b className="text-[var(--kc-ink)]">กาพย์ฉบัง ๑๖</b> หนึ่งบทมี ๓ วรรค แบ่งคำเป็น ๖–๔–๖ รวม ๑๖ คำ วรรคแรกกับวรรคที่สองอยู่บรรทัดเดียวกัน (วรรคแรกเยื้องเข้า) ส่วนวรรคที่สามอยู่บรรทัดถัดไปชิดซ้าย
                   </p>
                   <p>
-                    • <b className="text-[var(--kc-ink)]">สัมผัสในบท</b> (เส้นสีเขียว) — คำท้ายวรรคแรกต้องคล้องเสียงกับคำท้ายวรรคที่สองของบทเดียวกัน
+                    • <b className="text-[var(--kc-ink)]">เลือกบท</b> — แตะบทที่คิดว่าเป็นเนื้อเรื่องถัดไปจากทั้ง 3 ตัวเลือก
                   </p>
                   <p>
-                    • <b className="text-[var(--kc-ink)]">สัมผัสระหว่างบท</b> (เส้นประสีแดง) — คำท้ายวรรคที่สาม (ท้ายบท) ต้องคล้องเสียงกับคำท้ายวรรคแรกของบทถัดไป
+                    • <b className="text-[var(--kc-ink)]">เทียบความหมาย</b> — หน้าต่างจะเปิดขึ้นพร้อมคำบรรยายเนื้อเรื่องและบทที่เลือก แตะคำในทั้งสองฝั่งที่ความหมายตรงกัน (เลือกได้หลายคำ) แล้วแตะ &quot;ยืนยันคำตอบ&quot;
                   </p>
                   <p className="mt-1.5">
-                    ช่องประจุดไข่ปลาคือรูปร่างของบทถัดไปที่ยังไม่ได้วาง (๖-๔-๖ คำ) แตะเลือกบทที่ถูกจากด้านล่าง แล้วแตะที่บล็อกนี้เพื่อวาง ถ้าผิดจะเสียดวงใจหนึ่งดวงแล้วลองใหม่ได้ทันที — ระบบจะช่วยบอกด้วยว่าผิดเพราะเสียงไม่คล้องจองกัน หรือเสียงถูกแล้วแต่เนื้อเรื่องยังไม่ต่อกัน
+                    ถ้าคำที่เลือกตรงกันครบทุกประเด็นของเรื่อง ถือว่าตอบถูก บทนั้นจะถูกวางต่อ ถ้าตรงกันแค่บางส่วนหรือไม่ตรงเลย จะเสียดวงใจหนึ่งดวงแล้วลองใหม่ได้ทันที — ระบบจะช่วยบอกว่าใกล้เคียงแค่ไหน
                   </p>
                 </div>
               )}
@@ -1208,38 +1115,29 @@ export default function KapChabangPage() {
                   รีเซ็ตข้อมูลที่บันทึกไว้ในเบราว์เซอร์
                 </button>
               </div>
-            </footer>
-          </main>
-
-          <aside className="lg:sticky lg:top-6">
-            <Storyboard
-              solvedCount={phase === "intro" ? 0 : solvedCount}
-              onOpenRecap={() => setRecapOpen(true)}
-            />
-          </aside>
-        </div>
+          </footer>
+        </main>
       </div>
 
       {phase === "intro" && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-5">
           <div className="w-full max-w-md rounded-2xl border border-[var(--kc-gold)] bg-[var(--kc-surface)] p-6 text-center shadow-2xl">
-            <p className="text-xs uppercase tracking-wider text-[var(--kc-gold)]">เกมสัมผัสคำ</p>
+            <p className="text-xs uppercase tracking-wider text-[var(--kc-gold)]">เกมต่อเนื้อเรื่อง</p>
             <h2 className={`${display.className} mt-1.5 text-2xl font-semibold`}>ต่อกาพย์เอราวัณ</h2>
             <p className="mt-3 text-sm leading-relaxed text-[var(--kc-ink-soft)]">
-              เรียงร้อยบทพากย์เอราวัณจากรามเกียรติ์ให้ครบ ๙ บท โดยเลือกบทต่อไปที่สัมผัสเสียงถูกต้องตามกฎกาพย์ฉบัง ๑๖
+              เรียงร้อยบทพากย์เอราวัณจากรามเกียรติ์ให้ครบ ๙ บท โดยเลือกบทต่อไปที่เนื้อเรื่องต่อเนื่องกันจริง ๆ
             </p>
             <div className="mt-3.5 flex flex-col gap-1.5 text-left text-sm text-[var(--kc-ink-soft)]">
               <p>
-                <b className="text-[var(--kc-ink)]">1.</b> ดูคำท้ายวรรคสุดท้าย (สีแดง) ของบทล่าสุด
+                <b className="text-[var(--kc-ink)]">1.</b> แตะเลือกบทที่คิดว่าเนื้อเรื่องต่อเนื่องกับตอนก่อนหน้า
               </p>
               <p>
-                <b className="text-[var(--kc-ink)]">2.</b> แตะเลือกบทที่คำท้ายวรรคแรก (สีเขียว) คล้องเสียงกับคำนั้น แล้วแตะบล็อกด้านบนเพื่อวาง
+                <b className="text-[var(--kc-ink)]">2.</b> หน้าต่างจะเปิดขึ้น ให้แตะคำในเนื้อเรื่องกับคำในบทที่เลือกที่ความหมายตรงกัน (เลือกได้หลายคำ) แล้วแตะ &quot;ยืนยันคำตอบ&quot;
               </p>
               <p>
-                <b className="text-[var(--kc-ink)]">3.</b> เลือกผิดจะเสียดวงใจ หมดดวงใจต้องเริ่มใหม่ — ต่อให้ครบทุกบทเพื่อผ่านเกม
+                <b className="text-[var(--kc-ink)]">3.</b> ถ้าคำที่เลือกตรงกันครบทุกประเด็นถือว่าตอบถูก ตรงแค่บางส่วนหรือไม่ตรงเลยจะเสียดวงใจ — หมดดวงใจต้องเริ่มใหม่ ต่อให้ครบทุกบทเพื่อผ่านเกม
               </p>
             </div>
-            <RhymeDiagram />
             <p className="mt-3 text-xs text-[var(--kc-ink-soft)]">
               ผู้เล่นใหม่จะเห็นคำแนะนำแบบอินเทอร์แอกทีฟชี้ตำแหน่งที่ต้องแตะในรอบแรก ก่อนเริ่มเกมจริง
             </p>
@@ -1254,44 +1152,67 @@ export default function KapChabangPage() {
         </div>
       )}
 
-      {recapOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-5"
-          onClick={closeRecap}
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md rounded-2xl border border-[var(--kc-gold)] bg-[var(--kc-surface)] p-6 shadow-2xl"
-          >
-            <p className="text-xs uppercase tracking-wider text-[var(--kc-gold)]">คำแนะนำ</p>
-            <h2 className={`${display.className} mt-1.5 text-2xl font-semibold`}>เรื่องย่อบทพากย์เอราวัณ</h2>
-            <p className="mt-2 text-left text-sm leading-relaxed text-[var(--kc-ink-soft)]">
-              ไล่ดูภาพเพื่อทวนเนื้อเรื่องทั้งหมด ประโยคที่ตรงกับภาพจะไฮไลต์ไว้ให้
-            </p>
-            <div className="mt-3">
-              <StoryOverviewCarousel />
-            </div>
-            <button
-              type="button"
-              onClick={closeRecap}
-              className="mt-5 w-full rounded-lg border border-[var(--kc-gold)] bg-[var(--kc-maroon)] px-5 py-2.5 text-sm font-semibold text-[#fdf4e1] hover:bg-[var(--kc-maroon-strong)]"
-            >
-              เข้าใจแล้ว ไปเล่นต่อ
-            </button>
-          </div>
-        </div>
+      {popupOption && (
+        <MatchPopup
+          option={popupOption}
+          clueTags={clueTags}
+          captionText={CAPTIONS[solvedCount] ?? ""}
+          confirmRef={confirmRef}
+          registerTagRef={registerTagRef}
+          onTagToggled={handleTagToggled}
+          confirmDisabled={tutorialStep !== null && tutorialStep !== "confirm" && tutorialStep !== "done"}
+          hideCancel={isTutorialGuiding(tutorialStep)}
+          allowedTagKey={
+            tutorialStep === "tagClueA"
+              ? `clue-${clueTags[0].id}`
+              : tutorialStep === "tagAnswerA"
+                ? `answer-${clueTags[0].id}`
+                : tutorialStep === "tagClueB"
+                  ? `clue-${clueTags[1].id}`
+                  : tutorialStep === "tagAnswerB"
+                    ? `answer-${clueTags[1].id}`
+                    : null
+          }
+          locked={tutorialStep === "confirm"}
+          onCancel={() => setPopupOption(null)}
+          onConfirm={handlePopupConfirm}
+        />
       )}
 
       {tutorialStep === "select" && (
         <Spotlight
-          getTarget={() => cardRefs.current.get(solvedCount) ?? null}
+          getTarget={() => cardRefs.current.get("correct") ?? null}
           message="แตะบทนี้เพื่อเลือกเป็นคำตอบของคุณ"
         />
       )}
-      {tutorialStep === "submit" && (
+      {tutorialStep === "tagClueA" && (
         <Spotlight
-          getTarget={() => blockRef.current}
-          message="เยี่ยม! ตอนนี้แตะที่บล็อกนี้เพื่อวางคำตอบที่เลือกไว้"
+          getTarget={() => tagRefs.current.get(`clue-${clueTags[0].id}`) ?? null}
+          message="แตะคำนี้ในเนื้อเรื่องก่อน"
+        />
+      )}
+      {tutorialStep === "tagAnswerA" && (
+        <Spotlight
+          getTarget={() => tagRefs.current.get(`answer-${clueTags[0].id}`) ?? null}
+          message="เยี่ยม! ทีนี้แตะคำที่ความหมายตรงกันในบทที่เลือก"
+        />
+      )}
+      {tutorialStep === "tagClueB" && (
+        <Spotlight
+          getTarget={() => tagRefs.current.get(`clue-${clueTags[1].id}`) ?? null}
+          message="ดีมาก! ยังมีอีกคำ แตะคำนี้ในเนื้อเรื่อง"
+        />
+      )}
+      {tutorialStep === "tagAnswerB" && (
+        <Spotlight
+          getTarget={() => tagRefs.current.get(`answer-${clueTags[1].id}`) ?? null}
+          message="แล้วแตะคำที่ตรงกันในบทที่เลือกอีกครั้ง"
+        />
+      )}
+      {tutorialStep === "confirm" && (
+        <Spotlight
+          getTarget={() => confirmRef.current}
+          message="ครบแล้ว! แตะปุ่มนี้เพื่อยืนยันคำตอบ"
         />
       )}
       {tutorialStep === "done" && (
@@ -1325,7 +1246,7 @@ export default function KapChabangPage() {
               <p className="text-xs uppercase tracking-wider text-[var(--kc-gold)]">ครบบทพากย์เอราวัณ</p>
               <h2 className={`${display.className} mt-1.5 text-2xl font-semibold`}>ยินดีด้วย! 🎉</h2>
               <p className="mt-3 text-sm leading-relaxed text-[var(--kc-ink-soft)]">
-                ต่อกาพย์ฉบัง ๑๖ ครบทั้ง ๙ บทได้สำเร็จ สัมผัสคล้องจองถูกทุกวรรค
+                ต่อกาพย์ฉบัง ๑๖ ครบทั้ง ๙ บทได้สำเร็จ เนื้อเรื่องต่อเนื่องถูกทุกบท
               </p>
 
               <div className="mt-5 flex flex-col gap-3 text-left">
@@ -1334,9 +1255,9 @@ export default function KapChabangPage() {
                     <ComicFrame index={i} />
                     <span className="mt-2.5 block text-[0.68rem] text-[var(--kc-ink-soft)]">๏ บทที่ {thaiNum(i + 1)}</span>
                     <div className="mt-1 grid gap-x-4 gap-y-0.5" style={{ gridTemplateColumns: "max-content 1fr" }}>
-                      <Phrase stanza={st} line={0} stanzaIndex={i} indent small />
-                      <Phrase stanza={st} line={1} stanzaIndex={i} small />
-                      <Phrase stanza={st} line={2} stanzaIndex={i} full small />
+                      <Phrase stanza={st} line={0} indent small />
+                      <Phrase stanza={st} line={1} small />
+                      <Phrase stanza={st} line={2} full small />
                     </div>
                   </div>
                 ))}
@@ -1360,7 +1281,7 @@ export default function KapChabangPage() {
             <p className="text-xs uppercase tracking-wider text-[var(--kc-gold)]">หมดดวงใจ</p>
             <h2 className={`${display.className} mt-1.5 text-2xl font-semibold`}>ลองอีกครั้งนะ</h2>
             <p className="mt-3 text-sm leading-relaxed text-[var(--kc-ink-soft)]">
-              สัมผัสเสียงยังไม่ตรงตามกฎกาพย์ฉบัง ๑๖ ลองไล่คำท้ายวรรคอีกครั้งตั้งแต่ต้น
+              เนื้อเรื่องยังต่อกันไม่ถูกตามที่กาพย์ฉบัง ๑๖ เล่า ลองไล่ความหมายอีกครั้งตั้งแต่ต้น
             </p>
             <button
               type="button"
